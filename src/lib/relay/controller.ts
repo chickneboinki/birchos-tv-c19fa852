@@ -1,4 +1,4 @@
-import { AstraRelayTransport } from "./transport";
+import { AstraRelayTransport, setRelayEmbedOrigin } from "./transport";
 import { playerLog, shortUrl } from "@/lib/player-log";
 import { activeSkipSegment, getPlaybackAutoPrefs, tryAutoSkipInDocument, type SkipInterval } from "@/lib/playback-automation";
 import { createPlayerRecovery } from "@/lib/player-recovery";
@@ -59,6 +59,7 @@ async function mediaGrant(): Promise<string> {
 export async function openProxied(iframe: HTMLIFrameElement, url: string, active: () => boolean, exhausted: () => void, failed?: (message: string) => void, sandbox = true): Promise<(() => void) | undefined> {
   const [c, grant] = await Promise.all([controller(), mediaGrant()]);
   const referer = `${new URL(url).origin}/`;
+  setRelayEmbedOrigin(url);
   if (!active()) return;
   c.guardServiceWorkerRevive = false;
   const frame = c.createFrame(iframe);

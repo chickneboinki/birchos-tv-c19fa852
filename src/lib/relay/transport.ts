@@ -43,6 +43,10 @@ function retryDelay(ms: number, signal?: AbortSignal): Promise<void> {
  * Proxy transport that sends every request to Astra's own server (/api/proxy),
  * so the browser never contacts the target site or a third-party Wisp server.
  */
+/** Origin of the embed currently open in the relay; CDNs check it as the referrer. */
+let embedOrigin = "";
+export function setRelayEmbedOrigin(url: string) { try { embedOrigin = new URL(url).origin; } catch { embedOrigin = ""; } }
+
 export class AstraRelayTransport {
   ready = false;
   async init() { this.ready = true; }
@@ -150,7 +154,12 @@ export class AstraRelayTransport {
     const token = await relayAuthToken();
     if (!token) throw new RelayHttpError(401, "Sign in to use Birch Relay.");
     const payload = body == null || method === "GET" || method === "HEAD" ? new Uint8Array(0) : new Uint8Array(await new Response(body).arrayBuffer());
-    const meta = new TextEncoder().encode(JSON.stringify({ url: remote.href, method, headers: Array.isArray(headers) ? headers : Object.entries(headers ?? {}) }));
+    let list: [string, string][] = Array.isArray(headers) ? headers as [string, string][] : Object.entries(headers ?? {}) as [string, string][];
+    // Media CDNs (e.g. sports HLS hosts) return 403 unless the referrer is the embed page.
+    if (embedOrigin && remote.origin !== embedOrigin && !list.some(([n]) => n.toLowerCase() === "referer")) {
+      list = [...list.filter(([n]) => n.toLowerCase() !== "origin"), ["referer", `${embedOrigin}/`], ["origin", embedOrigin]];
+    }
+    const meta = new TextEncoder().encode(JSON.stringify({ url: remote.href, method, headers: list }));
     const framed = new Uint8Array(4 + meta.length + payload.length);
     new DataView(framed.buffer).setUint32(0, meta.length);
     framed.set(meta, 4);
