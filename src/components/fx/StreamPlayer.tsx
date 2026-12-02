@@ -12,7 +12,7 @@ const needsRelay = (src: string) => src.includes("megaplay.buzz") || src.startsW
 // through Birch Relay. Only YouTube trailers stay direct; they break when rewritten.
 const directOnly = (src: string) => /^https:\/\/([a-z0-9-]+\.)*(youtube-nocookie\.com)\//.test(src);
 
-export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay = false }: { src: string; title: string; frameRef?: { current: HTMLIFrameElement | null }; forceRelay?: boolean; overlay?: import("react").ReactNode }) {
+export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay = false, relaySandbox = true }: { relaySandbox?: boolean; src: string; title: string; frameRef?: { current: HTMLIFrameElement | null }; forceRelay?: boolean; overlay?: import("react").ReactNode }) {
   const src = withPreferredServer(rawSrc);
   const prefs = usePreferences();
   const skipRelay = directOnly(src);
@@ -38,14 +38,14 @@ export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay
     const start = setTimeout(() => {
     void import("@/lib/relay/controller").then(m => active ? m.openProxied(iframe, src, () => active, () => {
       if (active) setError("The stream is still unavailable after 3 automatic retries. Try another server in connection settings.");
-    }, message => { if (active) setError(message); }) : undefined).then(cleanup => { if (active) { stopRecovery = cleanup; playerLog("info", "Birch Relay started"); } else cleanup?.(); }).catch(e => {
+    }, message => { if (active) setError(message); }, relaySandbox) : undefined).then(cleanup => { if (active) { stopRecovery = cleanup; playerLog("info", "Birch Relay started"); } else cleanup?.(); }).catch(e => {
       const msg = e instanceof Error ? e.message : "Birch Relay could not start.";
       if (active) { setError(msg); playerLog("error", msg); }
     });
     }, 200);
     const ping = setInterval(() => { void navigator.serviceWorker?.getRegistration("/scramjet/p/").then(reg => reg?.active?.postMessage({ type: "birchos-keepalive" })).catch(() => {}); }, 15000);
     return () => { active = false; clearTimeout(start); stopRecovery?.(); clearInterval(ping); iframe.removeEventListener("load", onLoad); iframe.src = "about:blank"; };
-  }, [src, mode, ready, prefs.proxy]);
+  }, [src, mode, ready, prefs.proxy, relaySandbox]);
   return <div>
     <div data-player-wrapper className="relative w-full aspect-video rounded-lg overflow-hidden bg-background ring-1 ring-border">
       <iframe key={`${mode}:${src}`} data-stream={src} ref={el => { ref.current = el; if (frameRef) frameRef.current = el; }} title={title} sandbox={mode === "none" ? PLAYER_SANDBOX : undefined} className="absolute inset-0 size-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />

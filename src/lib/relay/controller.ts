@@ -56,7 +56,7 @@ async function mediaGrant(): Promise<string> {
     return grant;
   } catch { return ""; }
 }
-export async function openProxied(iframe: HTMLIFrameElement, url: string, active: () => boolean, exhausted: () => void, failed?: (message: string) => void): Promise<(() => void) | undefined> {
+export async function openProxied(iframe: HTMLIFrameElement, url: string, active: () => boolean, exhausted: () => void, failed?: (message: string) => void, sandbox = true): Promise<(() => void) | undefined> {
   const [c, grant] = await Promise.all([controller(), mediaGrant()]);
   const referer = `${new URL(url).origin}/`;
   if (!active()) return;
@@ -82,7 +82,8 @@ export async function openProxied(iframe: HTMLIFrameElement, url: string, active
       // A provider's 404 page is still a successful iframe load; recover it
       // explicitly instead of leaving viewers on its "Go home" screen.
       if ([404, 502, 503, 504].includes(state.response.status ?? 0)) recovery.fail();
-      state.response.headers.set("Content-Security-Policy", "sandbox allow-scripts allow-same-origin allow-forms allow-presentation");
+      // Sports providers detect sandboxing and refuse to play; popups stay stubbed by the relay.
+      if (sandbox) state.response.headers.set("Content-Security-Policy", "sandbox allow-scripts allow-same-origin allow-forms allow-presentation");
     }
   });
   runtime?.Tap.tap<InitEvent, unknown>(frame.hooks.init.post, ({ window: win, client }) => {
