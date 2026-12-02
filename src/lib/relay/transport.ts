@@ -159,6 +159,10 @@ export class AstraRelayTransport {
     if (embedOrigin && remote.origin !== embedOrigin && !list.some(([n]) => n.toLowerCase() === "referer")) {
       list = [...list.filter(([n]) => n.toLowerCase() !== "origin"), ["referer", `${embedOrigin}/`], ["origin", embedOrigin]];
     }
+    // The relayed player always sits inside our iframe, but Scramjet labels the
+    // top relayed page as a "document". Embeds such as EmbedSE refuse to play
+    // unless the request says it is loading inside an iframe.
+    list = list.map(([n, v]) => n.toLowerCase() === "sec-fetch-dest" && v === "document" ? [n, "iframe"] as [string, string] : [n, v]);
     const meta = new TextEncoder().encode(JSON.stringify({ url: remote.href, method, headers: list }));
     const framed = new Uint8Array(4 + meta.length + payload.length);
     new DataView(framed.buffer).setUint32(0, meta.length);
