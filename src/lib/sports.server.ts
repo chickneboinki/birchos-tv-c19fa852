@@ -1,4 +1,4 @@
-import { parseSportsFeed, type SportsFeed } from "./sports";
+import { parseEmbedseFeed, parseMatchoraFeed, parseSportsFeed, type SportsEvent, type SportsFeed } from "./sports";
 
 // Public schedule mirrors; DDoS protection may reject one host from datacenter IPs.
 const sources = ["https://api.ppv.st/api/streams", "https://api.ppv.to/api/streams", "https://ppv.to/api/streams"];
@@ -24,6 +24,25 @@ async function requestServerFeed(): Promise<SportsFeed> {
   throw lastError;
 }
 
+async function requestExtra(url: string, parse: (raw: unknown) => SportsEvent[]): Promise<SportsEvent[]> {
+  try {
+    const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": browserHeaders["User-Agent"] }, signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+    return parse(await response.json());
+  } catch (error) { console.warn("Sports source failed", url, String(error)); return []; }
+}
+
+async function requestAllFeeds(): Promise<SportsFeed> {
+  const [ppv, embedse, matchora] = await Promise.all([
+    requestServerFeed().then(f => f.events, () => [] as SportsEvent[]),
+    requestExtra("https://api.embedse.com/v1/matches", parseEmbedseFeed),
+    requestExtra("https://matchora.to/api/v1/events", parseMatchoraFeed),
+  ]);
+  const events = [...ppv, ...embedse, ...matchora];
+  if (!events.length) throw new Error("All sports sources failed");
+  return { events, updatedAt: Date.now(), error: null };
+}
+
 let cached: SportsFeed | undefined;
 let pending: Promise<SportsFeed> | undefined;
 export async function fetchSportsFeed(): Promise<SportsFeed> {
@@ -31,7 +50,7 @@ export async function fetchSportsFeed(): Promise<SportsFeed> {
   if (pending) return pending;
   pending = (async () => {
     try {
-      cached = await requestServerFeed();
+      cached = await requestAllFeeds();
       return cached;
     } catch {
       return { events: cached?.events ?? [], updatedAt: cached?.updatedAt ?? Date.now(), error: "The sports provider is unavailable right now. Please try again shortly." };

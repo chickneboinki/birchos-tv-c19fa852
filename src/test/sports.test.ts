@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { filterSports, parseSportsFeed, sportsStatus, type SportsEvent } from "@/lib/sports";
 
-const event: SportsEvent = { id: "32691", title: "New Orleans Saints at Cincinnati Bengals", category: "American Football", league: "NFL", startsAt: 1795975200000, endsAt: 1795989600000, channel: false, sources: [{ id: "32691", label: "HD | CBS", language: "en", url: "https://taifood-blog.asia/embed/nfl/2026-11-29/no-cin" }] };
+const event: SportsEvent = { id: "32691", provider: "ppv", title: "New Orleans Saints at Cincinnati Bengals", category: "American Football", league: "NFL", startsAt: 1795975200000, endsAt: 1795989600000, channel: false, sources: [{ id: "32691", label: "HD | CBS", language: "en", url: "https://taifood-blog.asia/embed/nfl/2026-11-29/no-cin" }] };
 const rawEvent = { id: 32691, name: event.title, tag: "NFL", starts_at: 1795975200, ends_at: 1795989600, always_live: 0, iframe: event.sources[0]?.url, source_tag: "HD | CBS", substreams: [{ id: 1032691, iframe: "https://taifood-blog.asia/embed/nfl/2026-11-29/no-cin_540p", source_tag: "SD | CBS" }] };
 describe("sports schedule", () => {
   it("converts provider seconds to milliseconds and retains stream alternatives", () => {
@@ -42,8 +42,8 @@ describe("sports provider requests", () => {
     const { fetchSportsFeed } = await import("@/lib/sports.server");
     const [first, second] = await Promise.all([fetchSportsFeed(), fetchSportsFeed()]);
     expect(first.events[0]?.id).toBe("32691"); expect(second).toEqual(first);
-    await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(1);
-    vi.setSystemTime(1795980060001); await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(2);
+    await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(3);
+    vi.setSystemTime(1795980060001); await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(6);
   });
   it("returns a recoverable error rather than fabricated matches on provider failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
