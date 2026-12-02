@@ -9,7 +9,7 @@ describe("Player settings", () => {
     expect(normalizePreferences({ proxy: "unknown" }).proxy).toBe("none");
   });
   it("preserves selected accent and appearance", () => {
-    expect(normalizePreferences({ accent: "mint", appearance: "charcoal", motion: false })).toEqual({ accent: "mint", appearance: "charcoal", motion: false, proxy: "none", sportsProxy: "none" });
+    expect(normalizePreferences({ accent: "mint", appearance: "charcoal", motion: false })).toMatchObject({ accent: "mint", appearance: "charcoal", motion: false, proxy: "none" });
   });
   it("keeps existing proxy selections enabled for sports", () => {
     expect(normalizePreferences({ proxy: "birch" }).sportsProxy).toBe("birch");

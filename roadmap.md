@@ -1,6 +1,6 @@
 # Correct repository import
 
-- [ ] Repair sports URL parsing, remove the unreachable source, and verify independent feed recovery.
+- [x] Repair sports URL parsing, remove the unreachable source, and verify independent feed recovery.
 
 - [x] Add independent sports and movies/TV proxy settings; preserve existing proxy selections and route sports playback through the selected relay.
 

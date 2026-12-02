@@ -42,8 +42,8 @@ describe("sports provider requests", () => {
     const { fetchSportsFeed } = await import("@/lib/sports.server");
     const [first, second] = await Promise.all([fetchSportsFeed(), fetchSportsFeed()]);
     expect(first.events[0]?.id).toBe("32691"); expect(second).toEqual(first);
-    await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(3);
-    vi.setSystemTime(1795980060001); await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(6);
+    await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(1795980060001); await fetchSportsFeed(); expect(fetch).toHaveBeenCalledTimes(4);
   });
   it("returns a recoverable error rather than fabricated matches on provider failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
