@@ -1,4 +1,4 @@
-import { parseEmbedseFeed, parseMatchoraFeed, parseSportsFeed, type SportsEvent, type SportsFeed } from "./sports";
+import { parseEmbedseFeed, parseSportsFeed, type SportsEvent, type SportsFeed } from "./sports";
 
 // Public schedule mirrors; DDoS protection may reject one host from datacenter IPs.
 const sources = ["https://api.ppv.st/api/streams", "https://api.ppv.to/api/streams", "https://ppv.to/api/streams"];
@@ -33,12 +33,11 @@ async function requestExtra(url: string, parse: (raw: unknown) => SportsEvent[])
 }
 
 async function requestAllFeeds(): Promise<SportsFeed> {
-  const [ppv, embedse, matchora] = await Promise.all([
+  const [ppv, embedse] = await Promise.all([
     requestServerFeed().then(f => f.events, () => [] as SportsEvent[]),
     requestExtra("https://api.embedse.com/v1/matches", parseEmbedseFeed),
-    requestExtra("https://matchora.to/api/v1/events", parseMatchoraFeed),
   ]);
-  const events = [...ppv, ...embedse, ...matchora];
+  const events = [...ppv, ...embedse];
   if (!events.length) throw new Error("All sports sources failed");
   return { events, updatedAt: Date.now(), error: null };
 }

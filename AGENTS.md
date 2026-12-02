@@ -37,6 +37,7 @@ use the editor.
 - Auto-skip by timestamp seeking rather than synthetic provider clicks; provider click handlers can launch ads.
 - Retain ghyd's bounded per-stream recovery and validated sports embeds; use direct sports playback by default and Birch Relay when the separate sports preference is selected, without external browser feed fallback in relay mode because provider restrictions differ.
 - Sports pages and players share the public read-only sports-feed API route, not a client-only route's server function; recover rejected requests and error feeds through the public provider and validated browser schedule cache without refreshing stale timestamps.
+- Sports feeds isolate provider failures and validate URLs without throwing; only direct-mode viewers use credential-free browser schedule fallbacks so relay viewers keep same-origin requests.
 - Auto re-fullscreen uses the persisted playback preference and a stable episode player host; make only one restore attempt per automatic episode change and offer a manual fullscreen button if browser gesture rules reject it.
 - Fullscreen hosts explicitly size their player descendants and hide logs; serialize native fullscreen requests to avoid collapsed or overlapping fullscreen states.
 - Outro skips advance through the shared once-per-episode navigation handler; relay skip events must identify the current stream to prevent stale episode changes.

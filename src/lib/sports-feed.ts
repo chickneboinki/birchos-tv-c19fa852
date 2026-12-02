@@ -1,4 +1,4 @@
-import { parseSportsFeed, sportsFeedSchema, type SportsFeed } from "./sports";
+import { parseEmbedseFeed, parseSportsFeed, sportsFeedSchema, type SportsFeed } from "./sports";
 import { readPreferences } from "./preferences";
 
 const cacheKey = "birchos_sports_schedule_v1";
@@ -57,7 +57,19 @@ export async function recoverSportsFeed(result: SportsFeed | Promise<SportsFeed>
   try {
     // A relay viewer must not fall back to a school-blocked external browser request.
     if (readPreferences().sportsProxy === "birch") throw new Error("Sports proxy temporarily unavailable");
-    return rememberSchedule(await requestSportsFeed());
+    const results = await Promise.allSettled([
+      requestSportsFeed(),
+      (async (): Promise<SportsFeed> => {
+        const response = await fetch("https://api.embedse.com/v1/matches", {
+          headers: { Accept: "application/json" }, credentials: "omit", redirect: "follow", signal: AbortSignal.timeout(10_000),
+        });
+        if (!response.ok) throw new Error(`EmbedSE feed returned ${response.status}`);
+        return { events: parseEmbedseFeed(await response.json()), updatedAt: Date.now(), error: null };
+      })(),
+    ]);
+    const events = results.flatMap(result => result.status === "fulfilled" ? result.value.events : []);
+    if (!events.length) throw new Error("No sports sources available");
+    return rememberSchedule({ events, updatedAt: Date.now(), error: null });
   } catch {
     // Never erase the last successful schedule or make its timestamp look fresh.
     const previous = cachedSchedule();

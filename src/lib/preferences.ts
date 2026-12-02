@@ -12,7 +12,7 @@ export function normalizePreferences(value: unknown): Preferences {
     motion: p["motion"] !== false,
     proxy: p["proxy"] === "birch" ? "birch" : "none",
     sportsProxy: p["sportsProxy"] === "none" ? "none" : "birch",
-    sportsSource: ["ppv", "embedse", "matchora"].includes(String(p["sportsSource"])) ? String(p["sportsSource"]) : "",
+    sportsSource: ["ppv", "embedse"].includes(String(p["sportsSource"])) ? String(p["sportsSource"]) : "",
   };
 }
 function key() { return `birchos.settings.${getActiveProfile()?.id ?? "default"}`; }

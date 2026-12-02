@@ -1,14 +1,15 @@
 import { z } from "zod";
 
 const embed = z.string().url().refine(value => {
-  const url = new URL(value);
+  let url: URL;
+  try { url = new URL(value); } catch { return false; }
   if (url.protocol !== "https:" || url.username || url.password) return false;
   return (url.hostname === "taifood-blog.asia" && url.pathname.startsWith("/embed/"))
     || (url.hostname === "embedse.com" && url.pathname.startsWith("/m/"))
     || (url.hostname === "matchora.to" && url.pathname.startsWith("/embed/"));
 });
-export const SPORTS_PROVIDERS = [{ id: "ppv", label: "PPV" }, { id: "embedse", label: "EmbedSE" }, { id: "matchora", label: "Matchora" }] as const;
-export type SportsProvider = typeof SPORTS_PROVIDERS[number]["id"];
+export const SPORTS_PROVIDERS = [{ id: "ppv", label: "PPV" }, { id: "embedse", label: "EmbedSE" }] as const;
+export type SportsProvider = typeof SPORTS_PROVIDERS[number]["id"] | "matchora";
 const sourceSchema = z.object({ id: z.number(), source_tag: z.string().optional(), locale: z.string().optional(), iframe: embed });
 const eventSchema = sourceSchema.extend({
   name: z.string(), tag: z.string().default(""), starts_at: z.number(), ends_at: z.number(),
@@ -56,7 +57,8 @@ const validEmbed = (url: string) => embed.safeParse(url).success;
 
 export function parseEmbedseFeed(raw: unknown): SportsEvent[] {
   return list(raw, "matches").flatMap(m => {
-    const url = str(m["embed_url"]); const id = str(m["id"]);
+    const id = str(m["id"]);
+    const url = str(m["embed_url"]) || (id ? `https://embedse.com/m/${encodeURIComponent(id)}` : "");
     if (!id || !validEmbed(url)) return [];
     const start = num(m["start"]) * 1000;
     return [{ id: `es-${id}`, provider: "embedse" as const, title: str(m["title"]) || `${str(m["home"])} - ${str(m["away"])}`,

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { recoverSportsFeed, requestSportsFeed, requestSportsSchedule } from "@/lib/sports-feed";
 import { type SportsFeed } from "@/lib/sports";
 
+vi.mock("@/lib/preferences", () => ({ readPreferences: vi.fn(() => ({ sportsProxy: "none" })) }));
+
 const failed: SportsFeed = { events: [], updatedAt: 1, error: "unavailable" };
 const raw = { success: true, streams: [{ category: "Football", streams: [{ id: 42, name: "Match", starts_at: 100, ends_at: 200, always_live: 0, iframe: "https://taifood-blog.asia/embed/match" }] }] };
 
