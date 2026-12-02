@@ -192,7 +192,9 @@ export async function openProxied(iframe: HTMLIFrameElement, url: string, active
       }, true);
     }
     // Suppress popup attempts before the source can cache window.open.
-    win.open = () => null;
+    // Return an inert stand-in, not null: providers treat a null popup as a
+    // sandboxed frame and block playback with a "remove Sandbox" overlay.
+    win.open = () => ({ closed: true, close() {}, focus() {}, blur() {}, postMessage() {}, location: { href: "" }, document: null } as unknown as Window);
     // Anti-devtools scripts (e.g. disable-devtool) time console.table/log and
     // treat the relay's slower proxied console as "devtools open", then blank
     // the player. Silent console methods give them nothing to measure.
