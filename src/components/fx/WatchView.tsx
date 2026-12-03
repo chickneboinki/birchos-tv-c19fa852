@@ -19,6 +19,8 @@ import { fetchAnimeShowLookup, resolveShowEpisode } from "@/lib/anime-lookup";
 import { fetchSkipTimes } from "@/lib/anime-resolver.functions";
 import { tmdb } from "@/lib/tmdb.functions";
 import { img, Player, Rail, Shell } from "./Shell";
+import { CustomPlayer } from "./CustomPlayer";
+import { customPlayerUrl, type CustomPlayerSource } from "@/lib/custom-player-sources";
 
 const pill = "h-9 px-3.5 rounded-full border border-border bg-secondary/50 backdrop-blur text-[13px] font-bold inline-flex items-center gap-1.5 hover:bg-secondary transition-colors";
 
@@ -73,7 +75,8 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     };
     const onMsg = (ev: MessageEvent) => {
       const frame = document.querySelector<HTMLIFrameElement>('iframe[title="BirchOS TV Stream Player"]');
-      if (ev.source !== frame?.contentWindow || ev.origin !== new URL(src).origin) return;
+      const activeStream = frame?.dataset["stream"];
+      if (!activeStream || ev.source !== frame?.contentWindow || ev.origin !== new URL(activeStream).origin) return;
       const m = parsePlayerMessage(ev.data);
       if (m) {
         last.current = { time: m.time, duration: m.duration || last.current.duration };
@@ -144,7 +147,8 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   });
   // Every title/episode starts on SUB; DUB only plays after the viewer picks it.
   const [audio, setAudio] = useState<"sub" | "dub">("sub");
-  const [source, setSource] = useState<"framextv" | "bingeapi">("framextv");
+  const [source, setSource] = useState<"framextv" | "bingeapi" | "custom">("framextv");
+  const [customSource, setCustomSource] = useState<CustomPlayerSource>("autoembed");
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [isFull, setIsFull] = useState(false);
   useEffect(() => {
@@ -198,9 +202,11 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   }, [activeSkip, autoPrefs.autoSkipIntro, autoPrefs.autoSkipOutro, id, s, e, advanceEpisode]);
   const waitingForDub = source === "framextv" && isAnime && audio === "dub" && !dubUrl;
   if (source === "bingeapi") src = bingeApiUrl(type, id, s, e);
+  else if (source === "custom") src = customPlayerUrl(customSource, type, id, s, e);
   else if (isAnime && dubUrl && audio === "dub") src = dubUrl;
   const startAt = fresh ? 0 : Math.floor(resume);
   const playSrc = startAt > 5 ? `${src}${src.includes("?") ? "&" : "?"}progress=${startAt}&t=${startAt}` : src;
+  const skipOverlay = activeSkip ? <Button onClick={() => { if (activeSkip.kind === "outro" && advanceEpisode()) return; seekPlayerFrame(frameRef.current, activeSkip.end); }} className="absolute bottom-20 right-4 z-20 h-10 rounded-full font-bold text-sm">{activeSkip.kind === "intro" ? "Skip Intro ⏭" : "Skip Outro ⏭"}</Button> : null;
   const party = async () => { if (!d) return; try { const p = await createParty({ media_type: type, media_id: id, title, poster: d.poster_path, is_private: false, ...(type === "tv" ? { season: s ?? 1, episode: e ?? 1 } : {}), ...(isAnime && audio === "dub" ? { audio: "dub", anilist_id: resolvedDub?.aniId ?? null } : {}) }); navigate({ to: "/party/$id", params: { id: p.id } }); } catch { /* signed out */ } };
   const share = () => navigator.clipboard?.writeText(location.href);
   const toDetails = (cls: string, label: ReactNode) => type === "tv"
@@ -228,8 +234,8 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
         {startAt > 5 && <div className="mt-4 flex items-center gap-3 text-sm text-muted-foreground"><span>Resumed at <b className="text-foreground">{fmt(startAt)}</b></span><button className="underline font-semibold text-foreground" onClick={() => { setFresh(true); last.current.time = 0; setKey(k => k + 1); }}>Start from beginning</button></div>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-full border border-border bg-secondary/50 p-1">
-            {([["framextv", "FrameXTV"], ["bingeapi", "BingeAPI"]] as const).map(([key, label]) => (
-              <button key={key} onClick={() => setSource(key)} className={`h-8 px-4 rounded-full text-[13px] font-bold ${source === key ? "bg-foreground text-background" : "text-muted-foreground"}`}>{label}</button>
+            {([["framextv", "FrameXTV"], ["bingeapi", "BingeAPI"], ["custom", "Custom Player"]] as const).map(([key, label]) => (
+              <Button variant="ghost" size="sm" key={key} aria-pressed={source === key} onClick={() => setSource(key)} className={`h-8 px-3 sm:px-4 rounded-full text-[13px] font-bold ${source === key ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "text-muted-foreground"}`}>{label}</Button>
             ))}
           </div>
           {isAnime && (
@@ -254,21 +260,15 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
                 </>
               )}
             </div>
+          ) : source === "custom" ? (
+            <CustomPlayer key={key} src={playSrc} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} source={customSource} onSourceChange={setCustomSource} frameRef={frameRef} onFullscreen={() => void fullscreen()} overlay={skipOverlay} />
           ) : (
             <Player
               key={key}
               src={playSrc}
               title="BirchOS TV Stream Player"
               frameRef={frameRef}
-              overlay={activeSkip ? (
-                <button
-                  type="button"
-                  onClick={() => { if (activeSkip.kind === "outro" && advanceEpisode()) return; seekPlayerFrame(frameRef.current, activeSkip.end); }}
-                  className="absolute bottom-14 right-4 z-20 h-10 px-4 rounded-full bg-foreground text-background font-bold text-sm shadow-lg hover:opacity-90 transition-opacity"
-                >
-                  {activeSkip.kind === "intro" ? "Skip Intro ⏭" : "Skip Outro ⏭"}
-                </button>
-              ) : null}
+              overlay={skipOverlay}
             />
           )}
         </div>

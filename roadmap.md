@@ -1,5 +1,8 @@
 # Correct repository import
 
+- [ ] Add a selectable FrameX-style player with all five requested sources and protected playback.
+- [ ] Verify source switching and player controls with focused checks.
+
 - [x] Repair sports URL parsing, remove the unreachable source, and verify independent feed recovery.
 
 - [x] Add independent sports and movies/TV proxy settings; preserve existing proxy selections and route sports playback through the selected relay.
