@@ -43,5 +43,15 @@ export function upstreamHeaders(entries: [string, string][], appToken: string, a
   // Embeds such as MegaPlay reject requests without a referrer (error 404/410).
   // A relayed top-level frame has none, so present the provider's own origin.
   if (target && !headers.has("referer")) headers.set("referer", `${target.origin}/`);
+  // Relayed pages always render inside our iframe, but Scramjet may omit
+  // Sec-Fetch-Dest or label it "document". Embeds such as EmbedSE then serve an
+  // "plays inside an embed" notice instead of the player.
+  const dest = headers.get("sec-fetch-dest");
+  const wantsHtml = (headers.get("accept") ?? "").includes("text/html");
+  if (dest === "document" || (!dest && wantsHtml)) {
+    headers.set("sec-fetch-dest", "iframe");
+    headers.set("sec-fetch-mode", "navigate");
+    if (!headers.has("sec-fetch-site")) headers.set("sec-fetch-site", "cross-site");
+  }
   return headers;
 }
