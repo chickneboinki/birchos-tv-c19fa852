@@ -4,7 +4,8 @@ import { createParty } from "@/lib/party";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getProgress, parsePlayerMessage, saveProgress, fmt } from "@/lib/progress";
-import { bingeApiUrl } from "@/lib/server-order";
+import { automaticWatchSource, watchSourceUrl, type SourceChoice } from "@/lib/watch-sources";
+import { WatchSourceMenu } from "./WatchSourceMenu";
 import { isPlayerFullscreen, onFullscreenChange, togglePlayerFullscreen } from "@/lib/player-fullscreen";
 import {
   activeSkipSegment,
@@ -73,7 +74,8 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     };
     const onMsg = (ev: MessageEvent) => {
       const frame = document.querySelector<HTMLIFrameElement>('iframe[title="BirchOS TV Stream Player"]');
-      if (ev.source !== frame?.contentWindow || ev.origin !== new URL(src).origin) return;
+      const activeStream = frameRef.current?.dataset["stream"];
+      if (!activeStream || ev.source !== frame?.contentWindow || ev.origin !== new URL(activeStream).origin) return;
       const m = parsePlayerMessage(ev.data);
       if (m) {
         last.current = { time: m.time, duration: m.duration || last.current.duration };
@@ -144,7 +146,16 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   });
   // Every title/episode starts on SUB; DUB only plays after the viewer picks it.
   const [audio, setAudio] = useState<"sub" | "dub">("sub");
-  const [source, setSource] = useState<"framextv" | "bingeapi">("framextv");
+  const [choice, setChoice] = useState<{ id: string; value: SourceChoice }>({ id, value: "auto" });
+  const sourceChoice = choice.id === id ? choice.value : "auto";
+  const source = sourceChoice === "auto" ? automaticWatchSource(type, year, isAnime) : sourceChoice;
+  const setSource = (value: SourceChoice) => {
+    setChoice({ id, value });
+    setPlayTime(0);
+    setPlayerSkips({ intro: null, outro: null });
+    lastAutoSkippedRef.current = { key: "", at: 0 };
+    setResume(last.current.time);
+  };
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [isFull, setIsFull] = useState(false);
   useEffect(() => {
@@ -157,7 +168,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     setFullscreenBlocked(result === "unsupported");
     if (result === "unsupported") setIsFull(false);
   };
-  useEffect(() => { setAudio("sub"); setSource("framextv"); }, [id]);
+  useEffect(() => { setAudio("sub"); }, [id]);
   const resolvedDub = resolveShowEpisode(ani.data, {
     mediaType: type,
     seasons: tmdbSeasons,
@@ -197,8 +208,8 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     seekPlayerFrame(frameRef.current, activeSkip.end);
   }, [activeSkip, autoPrefs.autoSkipIntro, autoPrefs.autoSkipOutro, id, s, e, advanceEpisode]);
   const waitingForDub = source === "framextv" && isAnime && audio === "dub" && !dubUrl;
-  if (source === "bingeapi") src = bingeApiUrl(type, id, s, e);
-  else if (isAnime && dubUrl && audio === "dub") src = dubUrl;
+  src = watchSourceUrl(source, type, id, src, s, e);
+  if (source === "framextv" && isAnime && dubUrl && audio === "dub") src = dubUrl;
   const startAt = fresh ? 0 : Math.floor(resume);
   const playSrc = startAt > 5 ? `${src}${src.includes("?") ? "&" : "?"}progress=${startAt}&t=${startAt}` : src;
   const party = async () => { if (!d) return; try { const p = await createParty({ media_type: type, media_id: id, title, poster: d.poster_path, is_private: false, ...(type === "tv" ? { season: s ?? 1, episode: e ?? 1 } : {}), ...(isAnime && audio === "dub" ? { audio: "dub", anilist_id: resolvedDub?.aniId ?? null } : {}) }); navigate({ to: "/party/$id", params: { id: p.id } }); } catch { /* signed out */ } };
@@ -227,11 +238,6 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
         </div>
         {startAt > 5 && <div className="mt-4 flex items-center gap-3 text-sm text-muted-foreground"><span>Resumed at <b className="text-foreground">{fmt(startAt)}</b></span><button className="underline font-semibold text-foreground" onClick={() => { setFresh(true); last.current.time = 0; setKey(k => k + 1); }}>Start from beginning</button></div>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-full border border-border bg-secondary/50 p-1">
-            {([["framextv", "FrameXTV"], ["bingeapi", "BingeAPI"]] as const).map(([key, label]) => (
-              <button key={key} onClick={() => setSource(key)} className={`h-8 px-4 rounded-full text-[13px] font-bold ${source === key ? "bg-foreground text-background" : "text-muted-foreground"}`}>{label}</button>
-            ))}
-          </div>
           {isAnime && (
             <div className="flex flex-wrap items-center gap-2">
             <div role="group" aria-label="Anime audio" className="inline-flex shrink-0 rounded-full border border-border bg-secondary/50 p-1">
@@ -260,7 +266,11 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
               src={playSrc}
               title="BirchOS TV Stream Player"
               frameRef={frameRef}
-              overlay={activeSkip ? (
+              overlay={<>
+                <div className="absolute left-3 top-3 z-20 max-w-[calc(100%-1.5rem)]">
+                  <WatchSourceMenu choice={sourceChoice} active={source} onChange={setSource} />
+                </div>
+                {activeSkip ? (
                 <button
                   type="button"
                   onClick={() => { if (activeSkip.kind === "outro" && advanceEpisode()) return; seekPlayerFrame(frameRef.current, activeSkip.end); }}
@@ -269,6 +279,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
                   {activeSkip.kind === "intro" ? "Skip Intro ⏭" : "Skip Outro ⏭"}
                 </button>
               ) : null}
+              </>}
             />
           )}
         </div>
