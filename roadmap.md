@@ -1,7 +1,8 @@
 # Correct repository import
 
-- [ ] Add a selectable FrameX-style player with all five requested sources and protected playback.
-- [ ] Verify source switching and player controls with focused checks.
+- [x] Add a selectable FrameX-style player with all five requested sources and protected playback.
+- [x] Verify signed-in source switching on desktop/mobile and control logic with focused checks.
+- [ ] Verify custom controls against a live provider video: providers did not expose a playable video during the check.
 
 - [x] Repair sports URL parsing, remove the unreachable source, and verify independent feed recovery.
 
