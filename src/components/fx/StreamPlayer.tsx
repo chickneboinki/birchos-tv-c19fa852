@@ -7,7 +7,7 @@ import { clearPlayerLog, getPlayerLog, playerLog, shortUrl, subscribePlayerLog }
 
 // MegaPlay refuses sandboxed iframes, so it always plays through Birch Relay,
 // which applies the same restrictions via response CSP instead of the attribute.
-const needsRelay = (src: string) => src.includes("megaplay.buzz") || src.startsWith("https://framextv.cc/embed/") || src.startsWith("https://vidlink.pro/");
+const needsRelay = (src: string) => src.includes("megaplay.buzz") || src.startsWith("https://framextv.cc/embed/");
 // With the proxy on, every stream source (frameXTV movies, SUB, DUB) goes
 // through Birch Relay. Only YouTube trailers stay direct; they break when rewritten.
 const directOnly = (src: string) => /^https:\/\/([a-z0-9-]+\.)*(youtube-nocookie\.com)\//.test(src);

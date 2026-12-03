@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openProxied } from "@/lib/relay/controller";
 
-vi.mock("@/lib/relay/transport", () => ({ AstraRelayTransport: class { async init() {} }, setRelayEmbedOrigin: vi.fn() }));
+vi.mock("@/lib/relay/transport", () => ({ AstraRelayTransport: class { async init() {} } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null } }) } } }));
 afterEach(() => { document.head.querySelectorAll('script[data-relay]').forEach(el => el.remove()); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

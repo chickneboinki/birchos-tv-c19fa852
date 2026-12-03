@@ -29,7 +29,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Import and playback architecture
-- Movie/TV provider selection lives in the host player's overlay and shared watch-sources module; third-party menus cannot be edited cross-origin, and quality labels are not availability evidence. VidLink uses the existing relay with CSP sandbox intact because its direct player rejects iframe sandbox attributes.
 - Keep the target framework and generated Cloud bindings when importing repository updates; source backend identifiers must not replace this project's connection.
 - Preserve the established content routes and use the authenticated layout for new server-loaded pages; this avoids duplicate home routes and unauthenticated SSR reads.
 - Resolve DUB episodes with the season-aware MAL resolver and merge provider/API skip timestamps; raw AniList IDs and season-local offsets cannot identify every correct stream.

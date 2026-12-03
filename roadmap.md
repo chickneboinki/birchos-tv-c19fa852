@@ -1,7 +1,5 @@
 # Correct repository import
 
-- [x] Add in-player movie/TV source selection, older-show auto defaults, and retain navigation blocking; focused tests and signed-in test-viewer switching passed. Embed.su disabled after unrelated-page responses; live VidLink media remained unverified.
-
 - [x] Repair sports URL parsing, remove the unreachable source, and verify independent feed recovery.
 
 - [x] Add independent sports and movies/TV proxy settings; preserve existing proxy selections and route sports playback through the selected relay.
