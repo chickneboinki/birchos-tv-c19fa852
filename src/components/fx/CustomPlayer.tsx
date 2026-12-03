@@ -22,6 +22,9 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const [media, setMedia] = useState({ time: 0, duration: 0, paused: true, volume: 1, muted: false });
   const [panel, setPanel] = useState<"sources" | "settings" | "captions" | null>(null);
   const [ready, setReady] = useState(false);
+  // When the provider ignores our play/pause calls, hand control back to its own player.
+  const [native, setNative] = useState(false);
+  const releaseRef = useRef<(() => void) | undefined>(undefined);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [notice, setNotice] = useState("");
   const [rate, setRate] = useState(1);
@@ -30,7 +33,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const selected = CUSTOM_PLAYER_SOURCES.find(item => item.id === source);
 
   useEffect(() => {
-    setReady(false); setPanel(null); setNotice("");
+    setReady(false); setNative(false); setPanel(null); setNotice("");
     setMedia({ time: 0, duration: 0, paused: true, volume: 1, muted: false });
     let release: (() => void) | undefined;
     const scan = () => {
@@ -60,6 +63,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
         video.controls = previousControls;
         style.remove();
       };
+      releaseRef.current = () => { release?.(); release = undefined; };
     };
     const timer = setInterval(scan, 750);
     scan();
@@ -80,8 +84,16 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const togglePlay = async () => {
     const video = videoRef.current;
     if (!video) return;
-    try { if (video.paused) await video.play(); else video.pause(); setNotice(""); }
-    catch { setNotice("Playback could not start. Try another source."); }
+    const wantPlay = video.paused;
+    try { if (wantPlay) await video.play(); else video.pause(); setNotice(""); }
+    catch { /* verified below */ }
+    setTimeout(() => {
+      if (videoRef.current !== video || video.paused !== wantPlay) return;
+      // The provider blocked the change: restore its own controls so the viewer can use them.
+      releaseRef.current?.(); setNative(true);
+      setNotice("Use the player's own controls for this source.");
+      setTimeout(() => setNotice(""), 4000);
+    }, 900);
   };
   const seek = (seconds: number) => {
     const video = videoRef.current;
@@ -107,7 +119,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
 
   return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} forceRelay overlay={<>
     <div className="absolute inset-0 z-10 pointer-events-none" onPointerMove={reveal}>
-      {ready && <Button variant="ghost" aria-label={media.paused ? "Play" : "Pause"} onClick={() => { reveal(); void togglePlay(); }} className="absolute inset-x-0 top-16 bottom-20 h-auto pointer-events-auto rounded-none hover:bg-transparent focus-visible:ring-inset">
+      {ready && !native && <Button variant="ghost" aria-label={media.paused ? "Play" : "Pause"} onClick={() => { reveal(); void togglePlay(); }} className="absolute inset-x-0 top-16 bottom-20 h-auto pointer-events-auto rounded-none hover:bg-transparent focus-visible:ring-inset">
         {media.paused && <span className="flex size-14 items-center justify-center rounded-full border border-border bg-background/70"><Play className="size-6" /></span>}
       </Button>}
       <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-background/80 px-3 py-3 sm:px-4 transition-opacity motion-reduce:transition-none ${show ? "opacity-100" : "opacity-0"}`}>
@@ -127,7 +139,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
         {panel === "captions" && <><Button variant="ghost" className="w-full justify-between" onClick={() => chooseTrack(null)}>Off{!tracks.some(track => track.selected) && <Check />}</Button>{tracks.map(track => <Button key={track.index} variant="ghost" className="w-full justify-between" onClick={() => chooseTrack(track.index)}>{track.label}{track.selected && <Check />}</Button>)}</>}
       </section>}
       {notice && <p role="status" className="absolute inset-x-4 bottom-24 bg-background/90 p-2 text-center text-xs text-foreground">{notice}</p>}
-      {ready && <div onPointerMove={reveal} onFocus={reveal} className={`absolute inset-x-0 bottom-0 bg-background/90 px-3 pb-2 pt-3 sm:px-4 pointer-events-auto transition-opacity motion-reduce:transition-none ${show ? "opacity-100" : "opacity-0 focus-within:opacity-100"}`}>
+      {ready && !native && <div onPointerMove={reveal} onFocus={reveal} className={`absolute inset-x-0 bottom-0 bg-background/90 px-3 pb-2 pt-3 sm:px-4 pointer-events-auto transition-opacity motion-reduce:transition-none ${show ? "opacity-100" : "opacity-0 focus-within:opacity-100"}`}>
         <Slider aria-label="Playback position" min={0} max={media.duration || 1} step={1} value={[media.time]} onValueChange={values => { const seconds = values[0]; if (seconds !== undefined) seek(seconds); }} className="mb-2" />
         <div className="flex h-9 items-center gap-1">
           <Button variant="ghost" size="icon" title={media.paused ? "Play" : "Pause"} aria-label={media.paused ? "Play video" : "Pause video"} onClick={() => void togglePlay()} className={iconClass}>{media.paused ? <Play /> : <Pause />}</Button>
