@@ -4,7 +4,6 @@ export const CUSTOM_PLAYER_SOURCES = [
   { id: "autoembed", label: "AutoEmbed" },
   { id: "bingeapi", label: "BingeAPI" },
   { id: "vidlink", label: "VidLink Pro" },
-  { id: "embed-api", label: "Embed-API" },
   { id: "vidsrc-su", label: "VidSrc SU" },
 ] as const;
 export type CustomPlayerSource = typeof CUSTOM_PLAYER_SOURCES[number]["id"];
@@ -13,11 +12,10 @@ export function customPlayerUrl(source: CustomPlayerSource, type: "movie" | "tv"
   const suffix = type === "tv" ? `tv/${encodeURIComponent(id)}/${season}/${episode}` : `movie/${encodeURIComponent(id)}`;
   switch (source) {
     case "autoembed": return type === "tv"
-      ? `https://autoembed.co/tv/tmdb/${encodeURIComponent(id)}-${season}-${episode}?autoplay=1&auto_play=1`
-      : `https://autoembed.co/movie/tmdb/${encodeURIComponent(id)}?autoplay=1&auto_play=1`;
+      ? `https://autoembed.me/tv/tmdb/${encodeURIComponent(id)}-${season}-${episode}?autoplay=1&auto_play=1`
+      : `https://autoembed.me/movie/tmdb/${encodeURIComponent(id)}?autoplay=1&auto_play=1`;
     case "bingeapi": return bingeApiUrl(type, id, season, episode);
     case "vidlink": return `https://vidlink.pro/${suffix}?autoplay=true&nextButton=false`;
-    case "embed-api": return `https://embed-api.stream/embed/${suffix}?autoplay=1&auto_play=1`;
     case "vidsrc-su": return `https://vidsrc.su/embed/${suffix}?autoplay=true&autonextepisode=false`;
   }
 }
