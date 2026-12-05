@@ -15,13 +15,6 @@ type Props = {
   onFullscreen: () => void;
   overlay?: ReactNode;
 };
-// Low-RAM devices (Fire TV, older TVs) struggle with relay page rewriting, so they start Direct.
-const lowMemory = () => typeof navigator !== "undefined" && (((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 2 || /AFT|SmartTV|Tizen|Web0S|CrKey/i.test(navigator.userAgent));
-// Remember which connection works for each source (some providers refuse relayed requests with 403).
-function savedMode(source: string): "direct" | "relay" {
-  try { const m = localStorage.getItem(`birchos.cp.mode.${source}`); if (m === "direct" || m === "relay") return m; } catch { /* storage blocked */ }
-  return lowMemory() ? "direct" : "relay";
-}
 const iconClass = "size-8 shrink-0 text-foreground hover:bg-secondary/80";
 
 export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onFullscreen, overlay }: Props) {
@@ -31,10 +24,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const [ready, setReady] = useState(false);
   // When the provider ignores our play/pause calls, hand control back to its own player.
   const [native, setNative] = useState(false);
-  // Sources load through Birch Relay by default so pop-ups and redirects stay
-  // blocked; the source menu still offers a manual Direct override.
-  const [connectionMode, setConnectionMode] = useState<"direct" | "relay">(() => savedMode(source));
-  useEffect(() => { setConnectionMode(savedMode(source)); }, [source]);
+  const [connectionMode, setConnectionMode] = useState<"direct" | "relay">("direct");
   const releaseRef = useRef<(() => void) | undefined>(undefined);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [notice, setNotice] = useState("");
@@ -48,7 +38,6 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
     setMedia({ time: 0, duration: 0, paused: true, volume: 1, muted: false });
     let release: (() => void) | undefined;
     const scan = () => {
-      if (videoRef.current?.isConnected) return;
       const video = findPlayerVideo(frameRef.current?.contentWindow ?? null);
       if (video === videoRef.current) return;
       release?.(); release = undefined;
@@ -89,7 +78,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
       };
       releaseRef.current = () => { release?.(); release = undefined; };
     };
-    const timer = setInterval(scan, lowMemory() ? 2500 : 1200);
+    const timer = setInterval(scan, 750);
     scan();
     return () => { clearInterval(timer); clearTimeout(hideTimer.current); release?.(); releaseRef.current = undefined; videoRef.current = null; };
   }, [src, frameRef, connectionMode]);
@@ -141,7 +130,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   };
   const show = controlsVisible || media.paused || Boolean(panel) || !ready;
 
-  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} connectionMode={connectionMode} directSandbox={false} relaySandbox={false} overlay={<>
+  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} connectionMode={connectionMode} directSandbox={false} overlay={<>
     <div className="absolute inset-0 z-10 pointer-events-none" onPointerMove={reveal}>
       {ready && !native && media.paused && <Button variant="ghost" aria-label="Play" onClick={() => { reveal(); void togglePlay(); }} className="absolute inset-x-0 top-16 bottom-20 h-auto pointer-events-auto rounded-none hover:bg-transparent focus-visible:ring-inset">
         {media.paused && <span className="flex size-14 items-center justify-center rounded-full border border-border bg-background/70"><Play className="size-6" /></span>}
@@ -158,7 +147,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
       </div>
       {panel && <section aria-label={panel === "sources" ? "Select source" : panel === "settings" ? "Playback settings" : "Subtitles"} className="absolute top-14 right-2 z-30 w-60 max-w-[calc(100%-1rem)] max-h-[calc(100%-4rem)] overflow-y-auto rounded-lg border border-border bg-background p-2 text-foreground pointer-events-auto sm:right-4 sm:w-64">
         <div className="mb-1 flex items-center justify-between px-1"><h2 className="text-[10px] font-bold uppercase text-muted-foreground">{panel === "sources" ? "Select source" : panel === "settings" ? "Playback speed" : "Subtitles"}</h2><Button variant="ghost" size="icon" aria-label="Close menu" onClick={() => setPanel(null)} className="size-6"><X /></Button></div>
-        {panel === "sources" && <><div role="group" aria-label="Player connection" className="mb-2 flex border-b border-border pb-2">{(["direct", "relay"] as const).map(mode => <Button key={mode} variant={connectionMode === mode ? "secondary" : "ghost"} size="sm" aria-pressed={connectionMode === mode} onClick={() => { setConnectionMode(mode); try { localStorage.setItem(`birchos.cp.mode.${source}`, mode); } catch { /* storage blocked */ } setPanel(null); }}>{mode === "direct" ? "Direct" : "Birch Relay"}</Button>)}</div>{CUSTOM_PLAYER_SOURCES.map(item => <Button key={item.id} variant="ghost" onClick={() => { onSourceChange(item.id); setPanel(null); }} className={`h-10 w-full justify-between text-xs text-foreground ${source === item.id ? "border border-border bg-secondary/60" : ""}`} aria-pressed={source === item.id}><span>{item.label}</span><span className="flex items-center gap-1 text-[10px] text-muted-foreground">{source === item.id ? <><Check className="text-primary" />Selected</> : "Not checked"}</span></Button>)}</>}
+        {panel === "sources" && <><div role="group" aria-label="Player connection" className="mb-2 flex border-b border-border pb-2">{(["direct", "relay"] as const).map(mode => <Button key={mode} variant={connectionMode === mode ? "secondary" : "ghost"} size="sm" aria-pressed={connectionMode === mode} onClick={() => { setConnectionMode(mode); setPanel(null); }}>{mode === "direct" ? "Direct" : "Birch Relay"}</Button>)}</div>{CUSTOM_PLAYER_SOURCES.map(item => <Button key={item.id} variant="ghost" onClick={() => { onSourceChange(item.id); setPanel(null); }} className={`h-10 w-full justify-between text-xs text-foreground ${source === item.id ? "border border-border bg-secondary/60" : ""}`} aria-pressed={source === item.id}><span>{item.label}</span><span className="flex items-center gap-1 text-[10px] text-muted-foreground">{source === item.id ? <><Check className="text-primary" />Selected</> : "Not checked"}</span></Button>)}</>}
         {panel === "settings" && [0.5, 0.75, 1, 1.25, 1.5, 2].map(speed => <Button key={speed} variant={rate === speed ? "secondary" : "ghost"} className="w-full justify-between" aria-pressed={rate === speed} onClick={() => { if (videoRef.current) videoRef.current.playbackRate = speed; setRate(speed); setPanel(null); }}>{speed === 1 ? "Normal" : `${speed}×`}{rate === speed && <Check />}</Button>)}
         {panel === "captions" && <><Button variant="ghost" className="w-full justify-between" onClick={() => chooseTrack(null)}>Off{!tracks.some(track => track.selected) && <Check />}</Button>{tracks.map(track => <Button key={track.index} variant="ghost" className="w-full justify-between" onClick={() => chooseTrack(track.index)}>{track.label}{track.selected && <Check />}</Button>)}</>}
       </section>}
