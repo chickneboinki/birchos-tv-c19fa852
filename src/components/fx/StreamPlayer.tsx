@@ -12,7 +12,7 @@ const needsRelay = (src: string) => src.includes("megaplay.buzz") || src.startsW
 // through Birch Relay. Only YouTube trailers stay direct; they break when rewritten.
 const directOnly = (src: string) => /^https:\/\/([a-z0-9-]+\.)*(youtube-nocookie\.com)\//.test(src);
 
-export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay = false, relaySandbox = true, connectionMode }: { connectionMode?: "direct" | "relay"; relaySandbox?: boolean; src: string; title: string; frameRef?: { current: HTMLIFrameElement | null }; forceRelay?: boolean; overlay?: import("react").ReactNode }) {
+export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay = false, relaySandbox = true, directSandbox = true, connectionMode }: { directSandbox?: boolean; connectionMode?: "direct" | "relay"; relaySandbox?: boolean; src: string; title: string; frameRef?: { current: HTMLIFrameElement | null }; forceRelay?: boolean; overlay?: import("react").ReactNode }) {
   const src = withPreferredServer(rawSrc);
   const prefs = usePreferences();
   const skipRelay = directOnly(src);
@@ -48,7 +48,7 @@ export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay
   }, [src, mode, ready, prefs.proxy, relaySandbox]);
   return <div>
     <div data-player-wrapper className="relative w-full aspect-video rounded-lg overflow-hidden bg-background ring-1 ring-border">
-      <iframe key={`${mode}:${src}`} data-stream={src} ref={el => { ref.current = el; if (frameRef) frameRef.current = el; }} title={title} sandbox={mode === "none" ? PLAYER_SANDBOX : undefined} className="absolute inset-0 size-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
+      <iframe key={`${mode}:${src}`} data-stream={src} ref={el => { ref.current = el; if (frameRef) frameRef.current = el; }} title={title} sandbox={mode === "none" && directSandbox ? PLAYER_SANDBOX : undefined} className="absolute inset-0 size-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" />
       {overlay}
       {error && <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background p-5 text-center"><p>{error}</p><Button asChild variant="outline"><Link to="/settings">Connection settings</Link></Button></div>}
     </div>

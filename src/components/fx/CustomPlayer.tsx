@@ -130,7 +130,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   };
   const show = controlsVisible || media.paused || Boolean(panel) || !ready;
 
-  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} connectionMode={connectionMode} overlay={<>
+  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} connectionMode={connectionMode} directSandbox={false} overlay={<>
     <div className="absolute inset-0 z-10 pointer-events-none" onPointerMove={reveal}>
       {ready && !native && media.paused && <Button variant="ghost" aria-label="Play" onClick={() => { reveal(); void togglePlay(); }} className="absolute inset-x-0 top-16 bottom-20 h-auto pointer-events-auto rounded-none hover:bg-transparent focus-visible:ring-inset">
         {media.paused && <span className="flex size-14 items-center justify-center rounded-full border border-border bg-background/70"><Play className="size-6" /></span>}
