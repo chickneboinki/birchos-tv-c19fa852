@@ -18,11 +18,20 @@ it("controls only the current video and releases it on source changes", async ()
   if (!doc) throw new Error("Missing current player document");
   const video = doc.createElement("video");
   Object.defineProperty(video, "duration", { value: 120 });
+  Object.defineProperty(video, "paused", { value: true, writable: true });
   Object.defineProperty(video, "textTracks", { value: Object.assign([], { addEventListener: vi.fn(), removeEventListener: vi.fn() }) });
   const play = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(video, "play", { value: play });
+  video.controls = true;
   doc.body.appendChild(video);
   await act(async () => { await vi.advanceTimersByTimeAsync(750); });
+  expect(video.controls).toBe(true);
+  video.currentTime = 2;
+  Object.defineProperty(video, "paused", { value: false, writable: true });
+  act(() => { video.dispatchEvent(new Event("playing")); });
+  expect(video.controls).toBe(false);
+  Object.defineProperty(video, "paused", { value: true, writable: true });
+  act(() => { video.dispatchEvent(new Event("pause")); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Play video" })); });
   expect(play).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Mute" }));
@@ -33,5 +42,5 @@ it("controls only the current video and releases it on source changes", async ()
   view.rerender(<CustomPlayer {...props} src="https://vidlink.pro/movie/550" />);
   expect(screen.queryByRole("button", { name: "Play video" })).toBeNull();
   view.unmount();
-  expect(video.controls).toBe(false);
+  expect(video.controls).toBe(true);
 });

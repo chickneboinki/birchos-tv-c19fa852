@@ -12,11 +12,11 @@ const needsRelay = (src: string) => src.includes("megaplay.buzz") || src.startsW
 // through Birch Relay. Only YouTube trailers stay direct; they break when rewritten.
 const directOnly = (src: string) => /^https:\/\/([a-z0-9-]+\.)*(youtube-nocookie\.com)\//.test(src);
 
-export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay = false, relaySandbox = true }: { relaySandbox?: boolean; src: string; title: string; frameRef?: { current: HTMLIFrameElement | null }; forceRelay?: boolean; overlay?: import("react").ReactNode }) {
+export function StreamPlayer({ src: rawSrc, title, frameRef, overlay, forceRelay = false, relaySandbox = true, connectionMode }: { connectionMode?: "direct" | "relay"; relaySandbox?: boolean; src: string; title: string; frameRef?: { current: HTMLIFrameElement | null }; forceRelay?: boolean; overlay?: import("react").ReactNode }) {
   const src = withPreferredServer(rawSrc);
   const prefs = usePreferences();
   const skipRelay = directOnly(src);
-  const mode = forceRelay || needsRelay(src) || (prefs.proxy === "birch" && !skipRelay) ? "birch" : "none";
+  const mode = connectionMode === "direct" ? "none" : connectionMode === "relay" || forceRelay || needsRelay(src) || (prefs.proxy === "birch" && !skipRelay) ? "birch" : "none";
   const ref = useRef<HTMLIFrameElement>(null);
   const [error, setError] = useState("");
   // Wait for this profile's saved connection choice so a relay viewer never

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Captions, Check, LoaderCircle, Maximize, Pause, PictureInPicture2, Play, RotateCcw, Server, Settings2, ShieldCheck, Volume2, VolumeX, X } from "lucide-react";
+import { Captions, Check, Maximize, Pause, PictureInPicture2, Play, RotateCcw, Server, Settings2, ShieldCheck, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { CUSTOM_PLAYER_SOURCES, findPlayerVideo, type CustomPlayerSource } from "@/lib/custom-player-sources";
@@ -24,6 +24,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const [ready, setReady] = useState(false);
   // When the provider ignores our play/pause calls, hand control back to its own player.
   const [native, setNative] = useState(false);
+  const [connectionMode, setConnectionMode] = useState<"direct" | "relay">("direct");
   const releaseRef = useRef<(() => void) | undefined>(undefined);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [notice, setNotice] = useState("");
@@ -40,7 +41,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
       const video = findPlayerVideo(frameRef.current?.contentWindow ?? null);
       if (video === videoRef.current) return;
       release?.(); release = undefined;
-      videoRef.current = video; setReady(Boolean(video));
+      videoRef.current = video; setReady(false);
       if (!video) return;
       const update = () => {
         setMedia({ time: video.currentTime, duration: video.duration, paused: video.paused, volume: video.volume, muted: video.muted });
@@ -51,15 +52,27 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
       events.forEach(event => video.addEventListener(event, update));
       video.textTracks.addEventListener("change", update);
       const previousControls = video.controls;
-      video.controls = false;
-      // Replace only known native player chrome once a real video is accessible.
+      // Metadata alone does not mean the provider has finished its startup flow.
+      // Leave its play button available until the main video actually starts.
       const style = video.ownerDocument.createElement("style");
       style.textContent = ".jw-controlbar,.jw-display,.vjs-control-bar,.vjs-big-play-button,.plyr__controls,.plyr__control--overlaid{display:none!important}";
-      video.ownerDocument.head.appendChild(style);
+      let replaced = false;
+      const takeControl = () => {
+        if (replaced || video.paused || video.currentTime <= 0 || videoRef.current !== video) return;
+        replaced = true;
+        video.controls = false;
+        video.ownerDocument.head.appendChild(style);
+        setReady(true);
+      };
+      video.addEventListener("playing", takeControl);
+      video.addEventListener("timeupdate", takeControl);
+      takeControl();
       update();
       release = () => {
         events.forEach(event => video.removeEventListener(event, update));
         video.textTracks.removeEventListener("change", update);
+        video.removeEventListener("playing", takeControl);
+        video.removeEventListener("timeupdate", takeControl);
         video.controls = previousControls;
         style.remove();
       };
@@ -67,8 +80,8 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
     };
     const timer = setInterval(scan, 750);
     scan();
-    return () => { clearInterval(timer); clearTimeout(hideTimer.current); release?.(); videoRef.current = null; };
-  }, [src, frameRef]);
+    return () => { clearInterval(timer); clearTimeout(hideTimer.current); release?.(); releaseRef.current = undefined; videoRef.current = null; };
+  }, [src, frameRef, connectionMode]);
 
   useEffect(() => {
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setPanel(null); };
@@ -117,9 +130,9 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   };
   const show = controlsVisible || media.paused || Boolean(panel) || !ready;
 
-  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} forceRelay overlay={<>
+  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} connectionMode={connectionMode} overlay={<>
     <div className="absolute inset-0 z-10 pointer-events-none" onPointerMove={reveal}>
-      {ready && !native && <Button variant="ghost" aria-label={media.paused ? "Play" : "Pause"} onClick={() => { reveal(); void togglePlay(); }} className="absolute inset-x-0 top-16 bottom-20 h-auto pointer-events-auto rounded-none hover:bg-transparent focus-visible:ring-inset">
+      {ready && !native && media.paused && <Button variant="ghost" aria-label="Play" onClick={() => { reveal(); void togglePlay(); }} className="absolute inset-x-0 top-16 bottom-20 h-auto pointer-events-auto rounded-none hover:bg-transparent focus-visible:ring-inset">
         {media.paused && <span className="flex size-14 items-center justify-center rounded-full border border-border bg-background/70"><Play className="size-6" /></span>}
       </Button>}
       <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-background/80 px-3 py-3 sm:px-4 transition-opacity motion-reduce:transition-none ${show ? "opacity-100" : "opacity-0"}`}>
@@ -128,13 +141,13 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
           <p className="mt-1 truncate text-xs sm:text-sm font-bold text-foreground">{title}</p>
         </div>
         <Button variant="ghost" size="sm" title="Select source · popups and page redirects blocked" aria-label="Select source" aria-expanded={panel === "sources"} onClick={() => { reveal(); setPanel(panel === "sources" ? null : "sources"); }} className="pointer-events-auto max-w-[48%] rounded-full border border-border bg-background/90 text-foreground text-[11px]">
-          {ready ? <ShieldCheck className="text-primary" /> : <LoaderCircle className="animate-spin motion-reduce:animate-none" />}
+          {ready ? <ShieldCheck className="text-primary" /> : <Server />}
           <span className="truncate">{selected?.label}</span><Server />
         </Button>
       </div>
       {panel && <section aria-label={panel === "sources" ? "Select source" : panel === "settings" ? "Playback settings" : "Subtitles"} className="absolute top-14 right-2 z-30 w-60 max-w-[calc(100%-1rem)] max-h-[calc(100%-4rem)] overflow-y-auto rounded-lg border border-border bg-background p-2 text-foreground pointer-events-auto sm:right-4 sm:w-64">
         <div className="mb-1 flex items-center justify-between px-1"><h2 className="text-[10px] font-bold uppercase text-muted-foreground">{panel === "sources" ? "Select source" : panel === "settings" ? "Playback speed" : "Subtitles"}</h2><Button variant="ghost" size="icon" aria-label="Close menu" onClick={() => setPanel(null)} className="size-6"><X /></Button></div>
-        {panel === "sources" && CUSTOM_PLAYER_SOURCES.map(item => <Button key={item.id} variant="ghost" onClick={() => { onSourceChange(item.id); setPanel(null); }} className={`h-10 w-full justify-between text-xs text-foreground ${source === item.id ? "border border-border bg-secondary/60" : ""}`} aria-pressed={source === item.id}><span>{item.label}</span><span className="flex items-center gap-1 text-[10px] text-muted-foreground">{source === item.id ? <><Check className="text-primary" />Selected</> : "Not checked"}</span></Button>)}
+        {panel === "sources" && <><div role="group" aria-label="Player connection" className="mb-2 flex border-b border-border pb-2">{(["direct", "relay"] as const).map(mode => <Button key={mode} variant={connectionMode === mode ? "secondary" : "ghost"} size="sm" aria-pressed={connectionMode === mode} onClick={() => { setConnectionMode(mode); setPanel(null); }}>{mode === "direct" ? "Direct" : "Birch Relay"}</Button>)}</div>{CUSTOM_PLAYER_SOURCES.map(item => <Button key={item.id} variant="ghost" onClick={() => { onSourceChange(item.id); setPanel(null); }} className={`h-10 w-full justify-between text-xs text-foreground ${source === item.id ? "border border-border bg-secondary/60" : ""}`} aria-pressed={source === item.id}><span>{item.label}</span><span className="flex items-center gap-1 text-[10px] text-muted-foreground">{source === item.id ? <><Check className="text-primary" />Selected</> : "Not checked"}</span></Button>)}</>}
         {panel === "settings" && [0.5, 0.75, 1, 1.25, 1.5, 2].map(speed => <Button key={speed} variant={rate === speed ? "secondary" : "ghost"} className="w-full justify-between" aria-pressed={rate === speed} onClick={() => { if (videoRef.current) videoRef.current.playbackRate = speed; setRate(speed); setPanel(null); }}>{speed === 1 ? "Normal" : `${speed}×`}{rate === speed && <Check />}</Button>)}
         {panel === "captions" && <><Button variant="ghost" className="w-full justify-between" onClick={() => chooseTrack(null)}>Off{!tracks.some(track => track.selected) && <Check />}</Button>{tracks.map(track => <Button key={track.index} variant="ghost" className="w-full justify-between" onClick={() => chooseTrack(track.index)}>{track.label}{track.selected && <Check />}</Button>)}</>}
       </section>}

@@ -14,7 +14,7 @@ import {
   type PlaybackAutoPrefs,
   type SkipTimes,
 } from "@/lib/playback-automation";
-import { megaPlayDubUrl, type TmdbEpisodeInput } from "@/lib/anime-resolver";
+import { megaPlayDubUrl, toSeasonRelative, type TmdbEpisodeInput } from "@/lib/anime-resolver";
 import { fetchAnimeShowLookup, resolveShowEpisode } from "@/lib/anime-lookup";
 import { fetchSkipTimes } from "@/lib/anime-resolver.functions";
 import { tmdb } from "@/lib/tmdb.functions";
@@ -201,9 +201,16 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     seekPlayerFrame(frameRef.current, activeSkip.end);
   }, [activeSkip, autoPrefs.autoSkipIntro, autoPrefs.autoSkipOutro, id, s, e, advanceEpisode]);
   const waitingForDub = source === "framextv" && isAnime && audio === "dub" && !dubUrl;
-  if (source === "bingeapi") src = bingeApiUrl(type, id, s, e);
-  else if (source === "custom") src = customPlayerUrl(customSource, type, id, s, e);
-  else if (isAnime && dubUrl && audio === "dub") src = dubUrl;
+  const providerEpisode = toSeasonRelative({
+    seasons: tmdbSeasons,
+    seasonNumber: s ?? 1,
+    episodeNumber: e ?? 1,
+    ...(seasonEpisodes ? { seasonEpisodes } : {}),
+  }).episodeNumber;
+  if (source === "bingeapi") src = bingeApiUrl(type, id, s, providerEpisode);
+  else if (source === "custom") src = customPlayerUrl(customSource, type, id, s, providerEpisode);
+  else if (type === "tv" && src.startsWith("https://framextv.cc/embed/tv/")) src = `https://framextv.cc/embed/tv/${encodeURIComponent(id)}/${s ?? 1}/${providerEpisode}?season=${s ?? 1}&episode=${providerEpisode}&autoplay=1`;
+  if (source === "framextv" && isAnime && dubUrl && audio === "dub") src = dubUrl;
   const startAt = fresh ? 0 : Math.floor(resume);
   const playSrc = startAt > 5 ? `${src}${src.includes("?") ? "&" : "?"}progress=${startAt}&t=${startAt}` : src;
   const skipOverlay = activeSkip ? <Button onClick={() => { if (activeSkip.kind === "outro" && advanceEpisode()) return; seekPlayerFrame(frameRef.current, activeSkip.end); }} className="absolute bottom-20 right-4 z-20 h-10 rounded-full font-bold text-sm">{activeSkip.kind === "intro" ? "Skip Intro ⏭" : "Skip Outro ⏭"}</Button> : null;

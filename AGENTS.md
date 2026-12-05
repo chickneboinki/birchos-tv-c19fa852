@@ -30,6 +30,8 @@ use the editor.
 
 ## Import and playback architecture
 - Keep the custom movie/TV source catalog in one browser-safe module; reuse protected StreamPlayer relay and replace native chrome only after finding the current real video, so inaccessible embeds retain working provider controls.
+- Custom sources default to protected direct iframes with an explicit relay choice; take over controls only after real playback starts, because metadata and relay rewriting do not establish provider readiness.
+- Pass season-relative episode positions to TMDB movie/TV embed providers while retaining original episode numbers for navigation and watch history, because some catalogs number episodes across seasons.
 - Keep the target framework and generated Cloud bindings when importing repository updates; source backend identifiers must not replace this project's connection.
 - Preserve the established content routes and use the authenticated layout for new server-loaded pages; this avoids duplicate home routes and unauthenticated SSR reads.
 - Resolve DUB episodes with the season-aware MAL resolver and merge provider/API skip timestamps; raw AniList IDs and season-local offsets cannot identify every correct stream.

@@ -3,6 +3,13 @@
   "repo": "https://github.com/chickneboinki/ghyd.git",
   "capabilities": [
     {
+      "capability": "custom_player_episode_update",
+      "source": "qaisfluxx-main.zip: src/lib/tmdb.ts and src/pages/WatchPage.tsx",
+      "outcome": "port_requested_playback_only",
+      "status": "partially_verified",
+      "next_action": "Old AutoEmbed and Embed-API URL formats restored; VidSrc SU embed path corrected. Season-relative TMDB provider episodes applied. Custom Player defaults to protected direct iframe playback with selectable relay and keeps provider startup controls until playback begins. Existing Cloud/accounts unchanged. Eleven affected checks and automatic build passed; real provider/device playback remains unverified, and user must republish."
+    },
+    {
       "capability": "code",
       "source": "github",
       "outcome": "migrate",
