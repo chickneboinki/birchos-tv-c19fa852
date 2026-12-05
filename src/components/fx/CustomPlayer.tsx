@@ -24,7 +24,9 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const [ready, setReady] = useState(false);
   // When the provider ignores our play/pause calls, hand control back to its own player.
   const [native, setNative] = useState(false);
-  const [connectionMode, setConnectionMode] = useState<"direct" | "relay">("direct");
+  // Sources load through Birch Relay by default so pop-ups and redirects stay
+  // blocked; the source menu still offers a manual Direct override.
+  const [connectionMode, setConnectionMode] = useState<"direct" | "relay">("relay");
   const releaseRef = useRef<(() => void) | undefined>(undefined);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [notice, setNotice] = useState("");
@@ -130,7 +132,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   };
   const show = controlsVisible || media.paused || Boolean(panel) || !ready;
 
-  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} connectionMode={connectionMode} directSandbox={false} overlay={<>
+  return <StreamPlayer src={src} title="BirchOS TV Stream Player" frameRef={frameRef} connectionMode={connectionMode} directSandbox={false} relaySandbox={false} overlay={<>
     <div className="absolute inset-0 z-10 pointer-events-none" onPointerMove={reveal}>
       {ready && !native && media.paused && <Button variant="ghost" aria-label="Play" onClick={() => { reveal(); void togglePlay(); }} className="absolute inset-x-0 top-16 bottom-20 h-auto pointer-events-auto rounded-none hover:bg-transparent focus-visible:ring-inset">
         {media.paused && <span className="flex size-14 items-center justify-center rounded-full border border-border bg-background/70"><Play className="size-6" /></span>}
