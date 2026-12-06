@@ -10,7 +10,9 @@ describe("player server order", () => {
     expect(orderServers([{ id: "royal_champion" }, { id: "headhunter" }, { id: "super_barbarian" }, { id: "miner" }]).map(s => s.id)).toEqual(["super_barbarian", "headhunter", "miner", "royal_champion"]);
   });
   it("builds BingeAPI embed URLs for movies and TV episodes", () => {
-    expect(bingeApiUrl("movie", "693134")).toBe("https://bingeapi.st/embed/movie/693134");
-    expect(bingeApiUrl("tv", "1399", 2, 5)).toBe("https://bingeapi.st/embed/tv/1399/2/5");
+    expect(new URL(bingeApiUrl("movie", "693134")).pathname).toBe("/embed/movie/693134");
+    const episode = new URL(bingeApiUrl("tv", "1399", 2, 5));
+    expect(episode.pathname).toBe("/embed/tv/1399/2/5");
+    expect(episode.searchParams.get("autonext")).toBe("0");
   });
 });

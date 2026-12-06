@@ -27,6 +27,15 @@ export function createPlayerRecovery(options: {
   let restoring = false;
   let interval: ReturnType<typeof setInterval> | undefined;
   const live = () => !stopped && options.active();
+  const forget = (win: Window) => {
+    windows.get(win)?.cleanup();
+    windows.delete(win);
+    scans.delete(win);
+  };
+  const playing = () => [...windows.values()].some(({ doc }) => {
+    try { return [...doc.querySelectorAll("video")].some(video => !video.paused && !video.ended && !video.error && video.readyState >= 2 && !video.closest('.jw-flag-ads, [data-ad]')); }
+    catch { return false; }
+  });
   const detach = () => {
     for (const entry of windows.values()) entry.cleanup();
     windows.clear();
@@ -35,7 +44,7 @@ export function createPlayerRecovery(options: {
     interval = undefined;
   };
   const fail = () => {
-    if (!live() || timer !== undefined) return;
+    if (!live() || timer !== undefined || playing()) return;
     // Snapshot at failure too: some embedded players suppress time events.
     if (!restoring) for (const { doc } of windows.values()) {
       try {
@@ -58,15 +67,15 @@ export function createPlayerRecovery(options: {
     options.log(`Player error: retry ${attempts}/3 in ${delay / 1000}s.`);
     timer = setTimeout(() => {
       timer = undefined;
-      if (!live()) return;
+      if (!live() || playing()) return;
       detach();
       restoring = position > 0;
       options.reload();
     }, delay);
   };
 
-  const attach = (win: Window) => {
-    if (!live()) return;
+  const attach = (win: Window, depth = 0) => {
+    if (!live() || depth > 4 || (!windows.has(win) && windows.size >= 16)) return;
     let doc: Document;
     try { doc = win.document; } catch { return; }
     const previous = windows.get(win);
@@ -100,8 +109,11 @@ export function createPlayerRecovery(options: {
     const onMedia = (event: Event) => updateMedia(event.target as HTMLVideoElement | null, event.type);
     const events = ["timeupdate", "pause", "playing", "seeked", "loadedmetadata", "canplay"];
     for (const event of events) doc.addEventListener(event, onMedia, true);
+    const onUnload = () => forget(win);
+    win.addEventListener("pagehide", onUnload);
     windows.set(win, { doc, cleanup: () => {
       for (const event of events) doc.removeEventListener(event, onMedia, true);
+      win.removeEventListener("pagehide", onUnload);
       try { jw?.off?.("error", onJWError); } catch { /* Disposed player. */ }
     } });
     const scan = () => {
@@ -111,7 +123,8 @@ export function createPlayerRecovery(options: {
         // A frame load may arrive after canplay; also restore already-ready video.
         if (restoring) for (const video of doc.querySelectorAll("video")) updateMedia(video, "canplay");
         // Only inspect visible player errors, not scripts or hidden templates.
-        for (const el of doc.querySelectorAll<HTMLElement>('.jw-error-msg, .jw-error-text, [role="alert"], h1, h2')) {
+        for (const el of doc.querySelectorAll<HTMLElement>('.jw-error-msg, .jw-error-text')) {
+          if (el.closest('[data-ad], .jw-flag-ads')) continue;
           const style = win.getComputedStyle(el);
           if (el.getClientRects().length && style.visibility !== "hidden" && style.display !== "none" && isRecoverablePlayerError(el.textContent)) fail();
         }
@@ -120,12 +133,16 @@ export function createPlayerRecovery(options: {
           const player = factory?.();
           if (player && typeof player.on === "function") { jw = player; jw.on("error", onJWError); }
         }
-        for (const frame of doc.querySelectorAll("iframe")) if (frame.contentWindow) attach(frame.contentWindow);
+        for (const frame of doc.querySelectorAll("iframe")) if (frame.contentWindow && !frame.closest('[data-ad]')) attach(frame.contentWindow, depth + 1);
       } catch { /* Cross-origin or navigating frame: do not bypass restrictions. */ }
     };
     scans.set(win, scan);
     if (interval === undefined) interval = setInterval(() => {
       if (!live()) { dispose(); return; }
+      for (const win of windows.keys()) {
+        try { if (win.closed || (win.frameElement && !win.frameElement.isConnected)) forget(win); }
+        catch { forget(win); }
+      }
       for (const scanWindow of [...scans.values()]) scanWindow();
     }, 1000);
   };

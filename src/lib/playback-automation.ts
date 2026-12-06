@@ -105,7 +105,7 @@ function trySkipInRoot(root: Document | ShadowRoot, win: Window | null, prefs: P
     return kind;
   }
   // Check open Shadow DOM roots too.
-  for (const el of root.querySelectorAll<HTMLElement>("*")) {
+  for (const el of root.querySelectorAll<HTMLElement>('media-player, media-controller, [data-player], .jwplayer')) {
     if (el.shadowRoot) {
       const hit = trySkipInRoot(el.shadowRoot, win, prefs, now);
       if (hit) return hit;
@@ -135,6 +135,12 @@ type MaybeJwWindow = Window & { jwplayer?: (id?: string) => JwInstance | null };
 /** Seek the active player iframe to targetSeconds (supports MegaPlay JW Player, same-origin <video>, and postMessage embeds). */
 export function seekPlayerFrame(iframe: HTMLIFrameElement | null, targetSeconds: number): boolean {
   if (!iframe || !Number.isFinite(targetSeconds) || targetSeconds < 0) return false;
+  const stream = iframe.dataset["stream"] || iframe.src;
+  if (stream.startsWith("https://bingeapi.st/")) {
+    const targetOrigin = iframe.src.includes("/scramjet/p/") ? location.origin : "https://bingeapi.st";
+    iframe.contentWindow?.postMessage({ source: "bingeapi_player_command", command: "seek", value: targetSeconds }, targetOrigin);
+    return Boolean(iframe.contentWindow);
+  }
   const seekInWindow = (win: Window | null | undefined, depth: number): boolean => {
     if (!win || depth > 4) return false;
     try {

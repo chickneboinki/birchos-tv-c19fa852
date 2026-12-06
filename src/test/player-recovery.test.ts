@@ -51,6 +51,26 @@ describe("Error 233404 recovery", () => {
     vi.advanceTimersByTime(500);
     expect(reload).not.toHaveBeenCalled();
   });
+  it("does not cut off healthy playback for an error from a nested provider", () => {
+    const video = document.createElement("video");
+    Object.defineProperties(video, { paused: { value: false }, readyState: { value: 3 } });
+    document.body.appendChild(video);
+    signal();
+    vi.advanceTimersByTime(10000);
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("releases a removed frame so its old error cannot reload the current video", () => {
+    const frame = document.createElement("iframe");
+    document.body.appendChild(frame);
+    const win = frame.contentWindow;
+    if (!win) throw new Error("Missing test frame");
+    recovery.attach(win);
+    frame.remove();
+    vi.advanceTimersByTime(1000);
+    signal(win);
+    vi.advanceTimersByTime(10000);
+    expect(reload).not.toHaveBeenCalled();
+  });
   it("detects visible DOM errors but not hidden templates", () => {
     const alert = document.createElement("div");
     alert.className = "jw-error-msg";

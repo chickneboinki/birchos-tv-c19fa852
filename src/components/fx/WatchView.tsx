@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getProgress, parsePlayerMessage, saveProgress, fmt } from "@/lib/progress";
 import { bingeApiUrl } from "@/lib/server-order";
+import { readBingePlayback } from "@/lib/binge-player";
 import { isPlayerFullscreen, onFullscreenChange, togglePlayerFullscreen } from "@/lib/player-fullscreen";
 import {
   activeSkipSegment,
@@ -74,13 +75,24 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
       saveProgress({ id, type, title: d.title ?? d.name ?? "", poster: d.poster_path ?? undefined, backdrop: d.backdrop_path ?? undefined, s, e, time: last.current.time, duration: last.current.duration || (d.runtime ? d.runtime * 60 : 0) }, flush);
     };
     const onMsg = (ev: MessageEvent) => {
-      const frame = document.querySelector<HTMLIFrameElement>('iframe[title="BirchOS TV Stream Player"]');
+      const frame = frameRef.current;
       const activeStream = frame?.dataset["stream"];
-      if (!activeStream || ev.source !== frame?.contentWindow || ev.origin !== new URL(activeStream).origin) return;
+      if (!activeStream || ev.source !== frame?.contentWindow) return;
+      const relayed = frame.src.startsWith(`${location.origin}/scramjet/p/`);
+      if (ev.origin !== (relayed ? location.origin : new URL(activeStream).origin)) return;
+      if (new URL(activeStream).hostname === "bingeapi.st") {
+        const binge = readBingePlayback(ev.data, last.current);
+        if (binge) {
+          last.current = { time: binge.time, duration: binge.duration };
+          onPlayback(new CustomEvent("birchos-playback", { detail: { ...binge, stream: activeStream } }));
+          return;
+        }
+      }
       const m = parsePlayerMessage(ev.data);
       if (m) {
-        last.current = { time: m.time, duration: m.duration || last.current.duration };
-        setPlayTime(m.time);
+        const raw = ev.data && typeof ev.data === "object" ? ev.data : {};
+        const ended = raw.ended === true || raw.event === "ended";
+        onPlayback(new CustomEvent("birchos-playback", { detail: { ...m, ended, flush: ended, stream: activeStream } }));
       }
     };
     const onPlayback = (event: Event) => {
@@ -149,6 +161,12 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   const [audio, setAudio] = useState<"sub" | "dub">("sub");
   const [source, setSource] = useState<"framextv" | "bingeapi" | "custom">("framextv");
   const [customSource, setCustomSource] = useState<CustomPlayerSource>("autoembed");
+  useEffect(() => {
+    last.current = { time: 0, duration: 0 };
+    setPlayTime(0);
+    setPlayerSkips({ intro: null, outro: null });
+    lastAutoSkippedRef.current = { key: "", at: 0 };
+  }, [source, customSource, audio]);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [isFull, setIsFull] = useState(false);
   useEffect(() => {

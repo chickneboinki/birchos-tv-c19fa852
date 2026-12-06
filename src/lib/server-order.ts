@@ -18,5 +18,7 @@ export function orderServers<T>(items: T[]): T[] {
 
 /** Build the BingeAPI embed URL for a movie or TV episode. */
 export function bingeApiUrl(type: "movie" | "tv", id: string, s?: number, e?: number): string {
-  return type === "tv" ? `https://bingeapi.st/embed/tv/${id}/${s ?? 1}/${e ?? 1}` : `https://bingeapi.st/embed/movie/${id}`;
+  const base = type === "tv" ? `https://bingeapi.st/embed/tv/${id}/${s ?? 1}/${e ?? 1}` : `https://bingeapi.st/embed/movie/${id}`;
+  // Birch owns episode navigation and skip preferences; provider countdowns must not race it.
+  return `${base}?autoplay=1&autonext=0&episodes=0&next=0&skip=1`;
 }

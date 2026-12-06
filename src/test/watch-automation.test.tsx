@@ -66,6 +66,41 @@ it("advances only once to the following episode and keeps DUB on episode changes
   localStorage.removeItem("birchos_playback_auto");
 });
 
+it("advances BingeAPI once from its native ended event", () => {
+  localStorage.setItem("birchos_playback_auto", JSON.stringify({ autoNextEpisode: true }));
+  const view = render(<WatchView id="1" type="tv" s={1} e={5} nextEpisode={{ s: 1, e: 6 }} src="https://framextv.cc/embed/tv/1/1/5" />);
+  fireEvent.click(screen.getByRole("button", { name: "BingeAPI" }));
+  const frame = screen.getByTitle("Test player") as HTMLIFrameElement;
+  const emit = (event: string, info: number | null) => fireEvent(window, new MessageEvent("message", { source: frame.contentWindow, origin: "https://bingeapi.st", data: { source: "bingeapi_player", event, info } }));
+  emit("duration", 1200);
+  emit("time", 1199);
+  emit("ended", null);
+  emit("ended", null);
+  expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/watch/tv/$id", params: { id: "1" }, search: { s: 1, e: 6 } });
+  view.unmount();
+});
+
+it.each(["intro", "outro"] as const)("uses BingeAPI's clock for automatic %s skipping", kind => {
+  localStorage.setItem("birchos_playback_auto", JSON.stringify({ autoSkipIntro: kind === "intro", autoSkipOutro: kind === "outro" }));
+  const view = render(<WatchView id="1" type="tv" s={1} e={5} nextEpisode={{ s: 1, e: 6 }} src="https://framextv.cc/embed/tv/1/1/5" />);
+  fireEvent.click(screen.getByRole("button", { name: "BingeAPI" }));
+  const frame = screen.getByTitle("Test player") as HTMLIFrameElement;
+  if (!frame.contentWindow) throw new Error("Missing Binge frame");
+  const send = vi.spyOn(frame.contentWindow, "postMessage");
+  const stream = frame.dataset["stream"];
+  fireEvent(window, new CustomEvent("birchos-skip-intervals", { detail: { stream, intro: kind === "intro" ? { start: 10, end: 95 } : null, outro: kind === "outro" ? { start: 1100, end: 1190 } : null } }));
+  const emit = (event: string, info: number) => fireEvent(window, new MessageEvent("message", { source: frame.contentWindow, origin: "https://bingeapi.st", data: { source: "bingeapi_player", event, info } }));
+  emit("duration", 1200);
+  emit("time", kind === "intro" ? 15 : 1105);
+  if (kind === "intro") {
+    expect(send).toHaveBeenCalledWith({ source: "bingeapi_player_command", command: "seek", value: 95 }, "https://bingeapi.st");
+    expect(navigate).not.toHaveBeenCalled();
+  } else {
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/watch/tv/$id", params: { id: "1" }, search: { s: 1, e: 6 } });
+  }
+  view.unmount();
+});
+
 it("never falls back to SUB when DUB is selected and lookup has not returned a stream", () => {
   state.showData = null;
   const view = render(<WatchView id="37854" type="tv" s={1} e={3} src="https://framextv.cc/embed/tv/37854/1/3" />);
@@ -85,8 +120,8 @@ it("remembers the optional auto re-fullscreen preference", () => {
 
 it("advances immediately when auto skip reaches the outro before playback ends", () => {
   localStorage.setItem("birchos_playback_auto", JSON.stringify({ autoSkipOutro: true }));
-  const stream = "https://framextv.cc/embed/tv/1/1/5";
-  const view = render(<WatchView id="1" type="tv" s={1} e={5} nextEpisode={{ s: 1, e: 6 }} src={stream} />);
+  const view = render(<WatchView id="1" type="tv" s={1} e={5} nextEpisode={{ s: 1, e: 6 }} src="https://framextv.cc/embed/tv/1/1/5" />);
+  const stream = screen.getByTitle("Test player").getAttribute("data-stream");
   fireEvent(window, new CustomEvent("birchos-skip-intervals", { detail: { stream, intro: null, outro: { start: 1100, end: 1190 } } }));
   fireEvent(window, new CustomEvent("birchos-playback", { detail: { stream, time: 1101, duration: 1300, ended: false } }));
   expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/watch/tv/$id", params: { id: "1" }, search: { s: 1, e: 6 } });
@@ -94,8 +129,8 @@ it("advances immediately when auto skip reaches the outro before playback ends",
 });
 
 it("manual outro skip advances immediately without requiring auto-next", () => {
-  const stream = "https://framextv.cc/embed/tv/1/1/5";
-  const view = render(<WatchView id="1" type="tv" s={1} e={5} nextEpisode={{ s: 1, e: 6 }} src={stream} />);
+  const view = render(<WatchView id="1" type="tv" s={1} e={5} nextEpisode={{ s: 1, e: 6 }} src="https://framextv.cc/embed/tv/1/1/5" />);
+  const stream = screen.getByTitle("Test player").getAttribute("data-stream");
   fireEvent(window, new CustomEvent("birchos-skip-intervals", { detail: { stream, intro: null, outro: { start: 1100, end: 1190 } } }));
   fireEvent(window, new CustomEvent("birchos-playback", { detail: { stream, time: 1101, duration: 1300, ended: false } }));
   fireEvent.click(screen.getByRole("button", { name: "Skip Outro ⏭" }));
@@ -107,16 +142,18 @@ it("manual outro skip advances immediately without requiring auto-next", () => {
 it.each([true, false])("restores fullscreen after automatic advance only when opted in (%s)", async enabled => {
   localStorage.setItem("birchos_playback_auto", JSON.stringify({ autoNextEpisode: true, autoReFullscreen: enabled }));
   const view = render(<WatchView id="1" type="tv" s={1} e={5} nextEpisode={{ s: 1, e: 6 }} src="https://framextv.cc/embed/tv/1/1/5" />);
+  const oldStream = screen.getByTitle("Test player").getAttribute("data-stream") ?? "";
   const emit = (stream: string, ended: boolean) => fireEvent(window, new CustomEvent("birchos-playback", { detail: { stream, time: ended ? 1200 : 1, duration: 1200, ended } }));
-  emit("https://framextv.cc/embed/tv/1/1/5", true);
+  emit(oldStream, true);
   expect(navigate).toHaveBeenCalledTimes(1);
-  emit("https://framextv.cc/embed/tv/1/1/5", false);
+  emit(oldStream, false);
   expect(toggleFullscreen).not.toHaveBeenCalled();
   view.rerender(<WatchView id="1" type="tv" s={1} e={6} nextEpisode={{ s: 1, e: 7 }} src="https://framextv.cc/embed/tv/1/1/6" />);
-  emit("https://framextv.cc/embed/tv/1/1/5", false);
+  emit(oldStream, false);
   expect(toggleFullscreen).not.toHaveBeenCalled();
-  emit("https://framextv.cc/embed/tv/1/1/6", false);
-  emit("https://framextv.cc/embed/tv/1/1/6", false);
+  const newStream = screen.getByTitle("Test player").getAttribute("data-stream") ?? "";
+  emit(newStream, false);
+  emit(newStream, false);
   await Promise.resolve();
   expect(toggleFullscreen).toHaveBeenCalledTimes(enabled ? 1 : 0);
   if (enabled) expect(toggleFullscreen).toHaveBeenCalledWith(screen.getByTitle("Test player"), true);

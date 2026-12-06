@@ -82,21 +82,30 @@ export async function openProxied(iframe: HTMLIFrameElement, url: string, active
     if (["document", "iframe"].includes(parsed.destination)) {
       // A provider's 404 page is still a successful iframe load; recover it
       // explicitly instead of leaving viewers on its "Go home" screen.
-      if ([404, 502, 503, 504].includes(state.response.status ?? 0)) recovery.fail();
+      if (parsed.url && isSamePlayerDocument(parsed.url.href, new URL(url)) && [404, 502, 503, 504].includes(state.response.status ?? 0)) recovery.fail();
       // Sports providers detect sandboxing and refuse to play; popups stay stubbed by the relay.
       if (sandbox) state.response.headers.set("Content-Security-Policy", "sandbox allow-scripts allow-same-origin allow-forms allow-presentation");
     }
   });
   runtime?.Tap.tap<InitEvent, unknown>(frame.hooks.init.post, ({ window: win, client }) => {
     if (!live()) return;
+    const localCleanups = new Set<() => void>();
+    const release = () => {
+      for (const cleanup of localCleanups) cleanup();
+      localCleanups.clear();
+      cleanups.delete(release);
+    };
+    cleanups.add(release);
+    win.addEventListener("pagehide", release, { once: true });
+    localCleanups.add(() => win.removeEventListener("pagehide", release));
     const listen = (type: string, listener: EventListener, capture = false) => {
       const guarded: EventListener = event => { if (live()) listener(event); };
       win.addEventListener(type, guarded, capture);
-      cleanups.add(() => win.removeEventListener(type, guarded, capture));
+      localCleanups.add(() => win.removeEventListener(type, guarded, capture));
     };
     recovery.attach(win);
     const playerDocument = new URL(client.url);
-    cleanups.add(containPlayerNavigation(client));
+    localCleanups.add(containPlayerNavigation(client));
     // Read real playback time from the relay's video, including paused/seeked playback.
     let reportedAt = 0;
     for (const event of ["timeupdate", "pause", "seeked", "ended"]) {
@@ -158,8 +167,8 @@ export async function openProxied(iframe: HTMLIFrameElement, url: string, active
         const skipped = tryAutoSkipInDocument(win.document, prefs);
         if (skipped) window.dispatchEvent(new CustomEvent("birchos-skipped", { detail: { kind: skipped, stream: url } }));
       } catch { /* ignore */ }
-    }, 500);
-    cleanups.add(() => window.clearInterval(skipTimer));
+    }, 1000);
+    localCleanups.add(() => window.clearInterval(skipTimer));
     // The framextv player asks its stream API for HEVC streams whenever the
     // browser claims HEVC support (iPad Safari does, desktop Chrome usually
     // does not). Those requests come back empty, so the player gave up and
@@ -256,6 +265,8 @@ export async function openProxied(iframe: HTMLIFrameElement, url: string, active
     }, true);
     listen("submit", event => {
       const form = event.target as HTMLFormElement | null;
+      // BingeAPI's legitimate welcome form completes its playback check.
+      if (form && playerDocument.hostname === "bingeapi.st" && !["_top", "_parent", "_blank"].includes(form.target.toLowerCase()) && isSamePlayerDocument(form.action || client.url.href, playerDocument)) return;
       if (form) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
   });

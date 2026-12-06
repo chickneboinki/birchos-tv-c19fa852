@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openProxied } from "@/lib/relay/controller";
 
-vi.mock("@/lib/relay/transport", () => ({ AstraRelayTransport: class { async init() {} } }));
+vi.mock("@/lib/relay/transport", () => ({ setRelayEmbedOrigin: vi.fn(), AstraRelayTransport: class { async init() {} } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null } }) } } }));
 afterEach(() => { document.head.querySelectorAll('script[data-relay]').forEach(el => el.remove()); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -32,6 +32,9 @@ describe("relay frame lifecycle", () => {
     const failed = vi.fn();
     const dispose = await openProxied(iframe, provider, () => true, vi.fn(), failed);
     vi.useFakeTimers();
+    callbacks.get(responseHook)?.({ parsed: { destination: "iframe", url: new URL("https://advert.example/error") } }, { response: { status: 404, headers: { set: vi.fn() } } });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(go).toHaveBeenCalledTimes(1);
     callbacks.get(responseHook)?.({ parsed: { destination: "iframe", url: new URL(provider) } }, { response: { status: 404, headers: { set: vi.fn() } } });
     await vi.advanceTimersByTimeAsync(2000);
     expect(go).toHaveBeenCalledTimes(2);

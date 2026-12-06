@@ -1,5 +1,9 @@
 # Correct repository import
 
+- [x] Bound DUB recovery scanning and release unloaded frame monitors; ignore ad failures during healthy playback.
+- [x] Connect BingeAPI playback events and seeking to shared intro/outro and next-episode preferences.
+- [ ] Confirm playback and memory use on the user's Firestick: requires the user's device.
+
 - [x] Port qaisfluxx source URL formats and season-relative episode selection without replacing current Cloud bindings.
 - [x] Stop forced Custom Player relay loading and preserve provider startup controls until playback begins.
 

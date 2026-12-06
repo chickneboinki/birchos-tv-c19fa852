@@ -5,7 +5,7 @@ import { PLAYER_SANDBOX } from "@/lib/preferences";
 describe("custom player sources", () => {
   const expected = [
     ["autoembed", "https://autoembed.co/movie/tmdb/550?autoplay=1&auto_play=1", "https://autoembed.co/tv/tmdb/1399-2-5?autoplay=1&auto_play=1"],
-    ["bingeapi", "https://bingeapi.st/embed/movie/550", "https://bingeapi.st/embed/tv/1399/2/5"],
+    ["bingeapi", "https://bingeapi.st/embed/movie/550?autoplay=1&autonext=0&episodes=0&next=0&skip=1", "https://bingeapi.st/embed/tv/1399/2/5?autoplay=1&autonext=0&episodes=0&next=0&skip=1"],
     ["vidlink", "https://vidlink.pro/movie/550?autoplay=true&nextButton=false", "https://vidlink.pro/tv/1399/2/5?autoplay=true&nextButton=false"],
     ["embed-api", "https://embed-api.stream/embed/movie/550?autoplay=1&auto_play=1", "https://embed-api.stream/embed/tv/1399/2/5?autoplay=1&auto_play=1"],
     ["vidsrc-su", "https://vidsrc.su/embed/movie/550?autoplay=true&autonextepisode=false", "https://vidsrc.su/embed/tv/1399/2/5?autoplay=true&autonextepisode=false"],

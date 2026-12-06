@@ -47,3 +47,5 @@ use the editor.
 - Watch Party Dub waits for the season-aware resolver, never stored AniList playback guesses; hosts share audio changes and guests may override audio locally without changing the shared clock.
 - Relay document failures share the existing bounded stream recovery budget because iframe load events do not report provider HTTP errors.
 - Party playback must never mute a viewer to bypass autoplay restrictions; request a local sound-enabling tap instead, preserving the shared clock and viewer volume during sync.
+- Recovery releases unloaded frame listeners and bounds nested scans; only active-player failures may reload, never ad failures or healthy playback.
+- BingeAPI uses its documented split time/duration events and seek command; Birch owns episode navigation to avoid competing provider countdowns.
